@@ -15,6 +15,10 @@ With it a program can:
 - **search** the network (server, global or Kad) and download a result
 - **read and change the folders** for finished downloads and for temporary parts
 - connect and disconnect the daemon from the networks
+- **list the eD2k servers** (users, files, ping), connect to one, add or remove one, and refresh the list from a `server.met` URL
+
+Tested against aMule 2.3.3 and 3.0.1. Note: aMule 2.3.3 stops when it downloads a server list over HTTP
+(`update_servers_from_url`), 3.x does not.
 
 It is plain blocking Rust over `std::net`, with one dependency (`md5`). It does not
 implement the eD2k or Kad networks itself: aMule does the downloading, this crate

@@ -99,3 +99,26 @@ pub const TYPE_STRING: u8 = 6;
 pub const TYPE_DOUBLE: u8 = 7;
 pub const TYPE_IPV4: u8 = 8;
 pub const TYPE_HASH16: u8 = 9;
+
+// Servers (verified against aMule's ECCodes.abstract).
+pub const OP_GET_SERVER_LIST: u8 = 0x2C;
+pub const OP_SERVER_LIST: u8 = 0x2D;
+pub const OP_SERVER_DISCONNECT: u8 = 0x2E;
+pub const OP_SERVER_CONNECT: u8 = 0x2F;
+pub const OP_SERVER_REMOVE: u8 = 0x30;
+pub const OP_SERVER_ADD: u8 = 0x31;
+pub const OP_SERVER_UPDATE_FROM_URL: u8 = 0x32;
+
+pub const TAG_SERVER: u16 = 0x0500;
+pub const TAG_SERVER_NAME: u16 = 0x0501;
+pub const TAG_SERVER_DESC: u16 = 0x0502;
+pub const TAG_SERVER_ADDRESS: u16 = 0x0503;
+pub const TAG_SERVER_PING: u16 = 0x0504;
+pub const TAG_SERVER_USERS: u16 = 0x0505;
+pub const TAG_SERVER_USERS_MAX: u16 = 0x0506;
+pub const TAG_SERVER_FILES: u16 = 0x0507;
+pub const TAG_SERVER_PRIO: u16 = 0x0508;
+pub const TAG_SERVER_FAILED: u16 = 0x0509;
+pub const TAG_SERVER_STATIC: u16 = 0x050A;
+pub const TAG_SERVER_IP: u16 = 0x050C;
+pub const TAG_SERVER_PORT: u16 = 0x050D;

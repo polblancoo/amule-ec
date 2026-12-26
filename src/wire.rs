@@ -86,6 +86,13 @@ impl Tag {
         Self::new(name, TYPE_STRING, data)
     }
 
+    /// An address and port, as aMule sends them: the four bytes in order, then the port.
+    pub fn ipv4(name: u16, ip: [u8; 4], port: u16) -> Self {
+        let mut data = ip.to_vec();
+        data.extend(port.to_be_bytes());
+        Self::new(name, TYPE_IPV4, data)
+    }
+
     pub fn hash(name: u16, value: [u8; 16]) -> Self {
         Self::new(name, TYPE_HASH16, value.to_vec())
     }

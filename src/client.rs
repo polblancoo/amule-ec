@@ -60,8 +60,10 @@ fn login_hash(password_md5_hex: &str, salt: u64) -> [u8; 16] {
 }
 
 /// Where the daemon is with the networks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ConnectionState {
+    /// The eD2k server it is connected to (or trying), when it says.
+    pub server: Option<Server>,
     pub ed2k_connected: bool,
     pub ed2k_connecting: bool,
     pub kad_connected: bool,
@@ -70,7 +72,7 @@ pub struct ConnectionState {
 }
 
 /// The daemon's numbers right now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Status {
     pub connection: ConnectionState,
     /// Bytes per second.
@@ -226,6 +228,56 @@ impl SearchResult {
     }
 }
 
+/// An eD2k server in the daemon's list.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Server {
+    /// The four bytes of its address, in order (`a.b.c.d`).
+    pub ip: [u8; 4],
+    pub port: u16,
+    pub name: String,
+    pub description: String,
+    pub version: String,
+    /// Milliseconds; 0 when it has not been measured.
+    pub ping: u64,
+    pub users: u64,
+    pub max_users: u64,
+    pub files: u64,
+    /// How many times it did not answer.
+    pub failed: u64,
+    /// Kept in the list (it is not removed when it fails).
+    pub is_static: bool,
+}
+
+impl Server {
+    /// `ip:port`.
+    pub fn address(&self) -> String {
+        format!("{}.{}.{}.{}:{}", self.ip[0], self.ip[1], self.ip[2], self.ip[3], self.port)
+    }
+
+    fn from_tag(tag: &Tag) -> Self {
+        let number = |name| tag.child(name).and_then(Tag::as_u64).unwrap_or(0);
+        let text = |name| tag.child(name).and_then(Tag::as_str).unwrap_or_default();
+        // The tag's own value is the address: the four bytes in order, then the port.
+        let (ip, port) = match tag.data.as_slice() {
+            [a, b, c, d, hi, lo, ..] if tag.kind == TYPE_IPV4 => ([*a, *b, *c, *d], u16::from_be_bytes([*hi, *lo])),
+            _ => ((number(TAG_SERVER_IP) as u32).to_le_bytes(), number(TAG_SERVER_PORT) as u16),
+        };
+        Self {
+            ip,
+            port,
+            name: text(TAG_SERVER_NAME),
+            description: text(TAG_SERVER_DESC),
+            version: text(TAG_SERVER_VERSION),
+            ping: number(TAG_SERVER_PING),
+            users: number(TAG_SERVER_USERS),
+            max_users: number(TAG_SERVER_USERS_MAX),
+            files: number(TAG_SERVER_FILES),
+            failed: number(TAG_SERVER_FAILED),
+            is_static: number(TAG_SERVER_STATIC) != 0,
+        }
+    }
+}
+
 /// The folders aMule works in.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Directories {
@@ -308,6 +360,7 @@ impl Client {
                 ed2k_connecting: bits & 0x02 != 0,
                 kad_connected: bits & 0x04 != 0,
                 client_id: tag.child(TAG_CLIENT_ID).and_then(Tag::as_u64).unwrap_or(0) as u32,
+                server: tag.child(TAG_SERVER).map(Server::from_tag),
             }
         });
         Ok(Status {
@@ -422,6 +475,40 @@ impl Client {
     pub fn download_result(&mut self, hash: &[u8; 16]) -> Result<(), Error> {
         let tag = Tag::hash(TAG_PARTFILE, *hash).with(Tag::u8(TAG_PARTFILE_CAT, 0));
         self.request(&Packet::new(OP_DOWNLOAD_SEARCH_RESULT).with(tag)).map(drop)
+    }
+
+    /// The eD2k servers the daemon knows.
+    pub fn servers(&mut self) -> Result<Vec<Server>, Error> {
+        let reply = self.request(&Packet::new(OP_GET_SERVER_LIST).with(Tag::u8(TAG_DETAIL_LEVEL, DETAIL_FULL)))?;
+        Ok(reply.tags.iter().filter(|t| t.name == TAG_SERVER).map(Server::from_tag).collect())
+    }
+
+    /// Connects the daemon to this server (and to no other).
+    pub fn connect_server(&mut self, server: &Server) -> Result<(), Error> {
+        self.request(&Packet::new(OP_SERVER_CONNECT).with(Tag::ipv4(TAG_SERVER, server.ip, server.port))).map(drop)
+    }
+
+    /// Takes the daemon off the server it is on.
+    pub fn disconnect_server(&mut self) -> Result<(), Error> {
+        self.request(&Packet::new(OP_SERVER_DISCONNECT)).map(drop)
+    }
+
+    /// Takes a server out of the list.
+    pub fn remove_server(&mut self, server: &Server) -> Result<(), Error> {
+        self.request(&Packet::new(OP_SERVER_REMOVE).with(Tag::ipv4(TAG_SERVER, server.ip, server.port))).map(drop)
+    }
+
+    /// Adds a server by its `ip:port`; `name` may be empty.
+    pub fn add_server(&mut self, address: &str, name: &str) -> Result<(), Error> {
+        let packet = Packet::new(OP_SERVER_ADD)
+            .with(Tag::string(TAG_SERVER_ADDRESS, address))
+            .with(Tag::string(TAG_SERVER_NAME, name));
+        self.request(&packet).map(drop)
+    }
+
+    /// Downloads a `server.met` from `url` and adds its servers to the list (the daemon remembers the address).
+    pub fn update_servers_from_url(&mut self, url: &str) -> Result<(), Error> {
+        self.request(&Packet::new(OP_SERVER_UPDATE_FROM_URL).with(Tag::string(TAG_STRING, url))).map(drop)
     }
 
     /// The folders for finished and for unfinished downloads.

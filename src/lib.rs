@@ -25,6 +25,7 @@ pub mod codes;
 pub mod wire;
 
 pub use client::{
+    Server,
     Client, ConnectionState, Directories, Download, DownloadStatus, Error, SearchKind, SearchQuery, SearchResult, Status,
     ed2k_hash_hex,
 };

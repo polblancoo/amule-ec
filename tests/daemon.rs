@@ -76,3 +76,19 @@ fn a_search_can_start_and_stop_even_with_no_network() {
         Err(other) => panic!("{other}"),
     }
 }
+
+#[test]
+#[ignore = "needs a daemon: AMULE_EC_ADDR and AMULE_EC_PASSWORD"]
+fn servers_are_added_listed_and_removed() {
+    let mut client = daemon();
+    // A run that stopped half way leaves it behind: the daemon refuses an address it has.
+    for old in client.servers().unwrap().into_iter().filter(|s| s.address() == "185.3.4.5:4661") {
+        client.remove_server(&old).unwrap();
+    }
+    client.add_server("185.3.4.5:4661", "amule-ec test").expect("add");
+    let list = client.servers().expect("list");
+    let ours = list.iter().find(|s| s.address() == "185.3.4.5:4661").expect("it is in the list, with the address it was given");
+    assert_eq!(ours.name, "amule-ec test");
+    client.remove_server(ours).expect("remove");
+    assert!(!client.servers().unwrap().iter().any(|s| s.address() == "185.3.4.5:4661"));
+}
